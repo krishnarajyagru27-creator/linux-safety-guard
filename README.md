@@ -1,5 +1,14 @@
 # Linux Safety Guard
 
+[![CI](https://github.com/krishnarajyagru27-creator/linux-safety-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/krishnarajyagru27-creator/linux-safety-guard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-orange.svg)](https://www.linux.org/)
+
+> ⭐ If this helped you, please give the repo a **star** — it helps more Linux users find it.
+
+**Latest release:** [v1.0.0](https://github.com/krishnarajyagru27-creator/linux-safety-guard/releases/latest) · [All releases](https://github.com/krishnarajyagru27-creator/linux-safety-guard/releases)
+
 A friendly Linux security app for everyday Linux users.
 
 It checks your computer for common problems, gives you a **safety score (0–100, A–F)**, explains **what is wrong in simple English**, and can **fix things for you — only if you say yes**.
@@ -144,3 +153,26 @@ pytest -q
 ## License
 
 MIT © Krishna
+
+## Made with
+
+- 🐍 **Python 3** (standard library only — no extra packages needed)
+- 🐧 Built for **Linux** (Arch, Ubuntu/Debian, Fedora, and others)
+- 🧪 Tested with **pytest** + **GitHub Actions** CI
+- 📄 Open-source under the **MIT License**
+- 💡 Made to be simple enough for everyday users, useful enough for pros
+
+## Releases & updates
+
+Download or view releases here: [Releases](https://github.com/krishnarajyagru27-creator/linux-safety-guard/releases)
+
+| Version | What's included |
+|---|---|
+| **v1.0.0** | Simple English scan, permission-gated `fix`, active `defend`, `respond` incident check, screenshots, CI & tests |
+
+## Star & share
+
+If you want more Linux safety tools like this, **star the repo** and share it with a friend who uses Linux:
+https://github.com/krishnarajyagru27-creator/linux-safety-guard
+
+Issues and ideas are welcome: [Open an issue](https://github.com/krishnarajyagru27-creator/linux-safety-guard/issues)
