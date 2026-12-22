@@ -33,6 +33,7 @@ lsguard fix              # asks y/N for every fix
 lsguard fix -y           # allow all safe fixes automatically
 lsguard fix --dry-run    # preview commands without changing anything
 sudo lsguard fix -y      # include root-level fixes (updates, firewall, SSH)
+sudo lsguard defend      # detect & block active attacks, then verify
 lsguard respond          # compromise indicators + real recovery plan
 ```
 
@@ -45,6 +46,28 @@ lsguard respond          # compromise indicators + real recovery plan
 - SSH config is backed up to `/etc/ssh/sshd_config.lsguard.bak` and password auth is not disabled unless SSH keys exist.
 - Needs root for system-level fixes; if passwordless `sudo` is unavailable it prints the command instead of hanging.
 - Some findings (unexpected listening ports, SUID binaries, disk encryption) require **human review** and are never auto-"fixed".
+
+## Active Defense (block an attack, then verify)
+
+`lsguard defend` looks for **active attack indicators** and offers to contain them, then **re-scans to verify**:
+
+- Suspicious active outbound connections (reverse shells / shell processes with ESTAB sockets) → terminate the process
+- SSH brute-force IPs from recent logs (5+ failed logins) → block IP in `iptables` (INPUT + OUTPUT)
+- Exposed TCP services on all interfaces → optionally firewall-block the port
+- HIGH persistence indicators from `respond` → flagged for manual review
+- Emergency `--isolate` cuts all network traffic except loopback (undo with `--restore`)
+
+```bash
+sudo lsguard defend              # shows exact actions, asks y/N each
+sudo lsguard defend -y           # allow all containment
+sudo lsguard defend --dry-run    # preview only
+sudo lsguard defend --isolate -y # emergency network kill switch
+sudo lsguard defend --restore    # undo isolation
+```
+
+![Defend demo](assets/defend-demo.png)
+
+**Limits:** This can block common active abuse, but it cannot prove a system is unhacked. If HIGH indicators persist, disconnect and follow `lsguard respond` (reinstall + rotate credentials).
 
 ## Can it "unhack" a device? (Incident Response mode)
 

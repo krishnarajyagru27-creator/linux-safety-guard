@@ -8,6 +8,10 @@ from . import __version__
 from .report import render_json, render_markdown, render_text
 from .fixes import apply_fix, plan_fixes, render_fix_plan
 from .response import collect_indicators, render_response
+from .defend import (
+    ISOLATE_RULES, RESTORE_RULES, _exec, apply_threat,
+    detect_threats, recheck, render_defend,
+)
 from .scanner import run_scan, score_results
 
 
@@ -37,6 +41,13 @@ def build_parser() -> argparse.ArgumentParser:
     resp = sub.add_parser("respond", help="Check for compromise indicators & show a real recovery plan")
     resp.add_argument("--json", action="store_true", help="Output JSON evidence report")
     resp.add_argument("-o", "--output", help="Write report to a file")
+
+    df = sub.add_parser("defend", help="Detect and block active attacks, then verify")
+    df.add_argument("-y", "--yes", action="store_true", help="Allow all containment actions")
+    df.add_argument("--dry-run", action="store_true", help="Show actions without running them")
+    df.add_argument("--json", action="store_true", help="Output threats as JSON")
+    df.add_argument("--isolate", action="store_true", help="Emergency: cut network traffic (loopback only)")
+    df.add_argument("--restore", action="store_true", help="Undo --isolate network lockdown")
 
     sub.add_parser("checks", help="List available checks")
     return p
@@ -146,6 +157,43 @@ def main(argv: list[str] | None = None) -> int:
             print(f"HIGH severity indicators: {high}")
         else:
             print(out)
+        return 0
+
+    if args.command == "defend":
+        if args.restore:
+            for cmd in RESTORE_RULES:
+                rc, out = _exec(cmd, True)
+                print(f"[{'OK' if rc == 0 else 'FAIL'}] {cmd}" + (f" -> {out}" if out else ""))
+            return 0
+        if args.isolate:
+            print("WARNING: --isolate cuts ALL network traffic except loopback (you may lose SSH/remote access).")
+            if not args.yes:
+                try:
+                    ans = input("Enable network isolation? [y/N] ").strip().lower()
+                except (EOFError, KeyboardInterrupt):
+                    ans = "n"
+                if ans not in ("y", "yes"):
+                    print("Isolation cancelled.")
+                    return 0
+            for cmd in ISOLATE_RULES:
+                rc, out = _exec(cmd, True)
+                print(f"[{'OK' if rc == 0 else 'FAIL'}] {cmd}" + (f" -> {out}" if out else ""))
+            print("Network isolated. Undo later with: sudo lsguard defend --restore")
+            print(recheck())
+            return 0
+        threats = detect_threats()
+        print(render_defend(threats, json_mode=args.json))
+        if args.dry_run or args.json:
+            return 0
+        for th in threats:
+            apply_threat(th, assume_yes=args.yes)
+            if th.result not in ("skipped by user", "manual review only", "dry-run"):
+                print(f"[{'OK' if th.applied else 'FAIL'}] {th.title}: {th.result}")
+        if any(th.applied for th in threats):
+            print(recheck())
+        else:
+            print("\nNo containment actions were applied.")
+            print("If you suspect an active compromise, disconnect from the network and run `lsguard respond`.")
         return 0
 
     if args.command == "checks":
