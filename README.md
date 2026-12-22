@@ -12,6 +12,26 @@ Linux is powerful, but it’s easy to miss basic security hygiene (firewall off,
 
 > This tool provides best-effort checks, not a guarantee of security.
 
+## Simple, plain-language output
+
+By default the app speaks plain English — no jargon. Every issue shows:
+- **Problem:** what is wrong, in one simple sentence
+- **What to do:** the exact easy step
+
+Example:
+```text
+Your Linux Safety Check
+=======================
+Safety score: 82/100  (B) — Pretty good — a few things to tidy up.
+
+NEEDS ATTENTION (2)
+1. System updates
+   Problem: 1 update is waiting. Updates often fix security holes.
+   What to do: Install updates: sudo lsguard fix
+```
+
+Want the raw technical details instead? Add `--technical` (and `--explain`).
+
 ## Features
 
 - ✅ **Security score & grade** (0–100, A–F)

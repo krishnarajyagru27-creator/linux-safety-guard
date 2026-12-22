@@ -5,6 +5,10 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .plain import (
+    render_simple_defend, render_simple_fix_plan, render_simple_response,
+    render_simple_scan,
+)
 from .report import render_json, render_markdown, render_text
 from .fixes import apply_fix, plan_fixes, render_fix_plan
 from .response import collect_indicators, render_response
@@ -27,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--json", action="store_true", help="Output JSON")
     scan.add_argument("--md", action="store_true", help="Output Markdown")
     scan.add_argument("--explain", action="store_true", help="Show why each check matters")
+    scan.add_argument("--technical", action="store_true", help="Show detailed technical output")
     scan.add_argument("-o", "--output", help="Write report to a file")
     scan.add_argument("--fail-on-warn", action="store_true", help="Exit 1 if any WARN/FAIL found (useful for CI)")
 
@@ -37,10 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("-y", "--yes", action="store_true", help="Allow all safe fixes without prompting")
     fix.add_argument("--dry-run", action="store_true", help="Show what would be fixed without running commands")
     fix.add_argument("--explain", action="store_true", help="Show explanations in the initial scan")
+    fix.add_argument("--technical", action="store_true", help="Show detailed technical output")
 
     resp = sub.add_parser("respond", help="Check for compromise indicators & show a real recovery plan")
     resp.add_argument("--json", action="store_true", help="Output JSON evidence report")
     resp.add_argument("-o", "--output", help="Write report to a file")
+    resp.add_argument("--technical", action="store_true", help="Show detailed technical output")
 
     df = sub.add_parser("defend", help="Detect and block active attacks, then verify")
     df.add_argument("-y", "--yes", action="store_true", help="Allow all containment actions")
@@ -48,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     df.add_argument("--json", action="store_true", help="Output threats as JSON")
     df.add_argument("--isolate", action="store_true", help="Emergency: cut network traffic (loopback only)")
     df.add_argument("--restore", action="store_true", help="Undo --isolate network lockdown")
+    df.add_argument("--technical", action="store_true", help="Show detailed technical output")
 
     sub.add_parser("checks", help="List available checks")
     return p
@@ -86,8 +94,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
         out = render_json(results)
     elif args.md:
         out = render_markdown(results, explain=args.explain)
-    else:
+    elif args.technical:
         out = render_text(results, explain=args.explain)
+    else:
+        out = render_simple_scan(results)
 
     if args.output:
         Path(args.output).write_text(out, encoding="utf-8")
@@ -116,16 +126,17 @@ def main(argv: list[str] | None = None) -> int:
         args.explain = False
         args.output = None
         args.fail_on_warn = False
+        args.technical = False
     if args.command == "scan":
         return cmd_scan(args)
     if args.command == "explain":
         return cmd_explain(args.topic)
     if args.command == "fix":
         results = run_scan()
-        print(render_text(results, explain=args.explain))
+        print(render_text(results, explain=args.explain) if args.technical else render_simple_scan(results))
         print()
         fixes = plan_fixes(results)
-        print(render_fix_plan(fixes))
+        print(render_fix_plan(fixes) if args.technical else render_simple_fix_plan(fixes))
         print()
         if args.dry_run:
             return 0
@@ -155,8 +166,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Evidence report written to {args.output}")
             high = sum(1 for r in indicators if r.severity == "HIGH")
             print(f"HIGH severity indicators: {high}")
+        elif args.technical:
+            print(render_response(indicators, json_mode=False))
         else:
-            print(out)
+            print(render_simple_response(indicators))
         return 0
 
     if args.command == "defend":
@@ -182,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             print(recheck())
             return 0
         threats = detect_threats()
-        print(render_defend(threats, json_mode=args.json))
+        print(render_defend(threats, json_mode=args.json) if args.technical else render_simple_defend(threats))
         if args.dry_run or args.json:
             return 0
         for th in threats:
