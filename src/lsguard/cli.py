@@ -7,6 +7,7 @@ from pathlib import Path
 from . import __version__
 from .report import render_json, render_markdown, render_text
 from .fixes import apply_fix, plan_fixes, render_fix_plan
+from .response import collect_indicators, render_response
 from .scanner import run_scan, score_results
 
 
@@ -32,6 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("-y", "--yes", action="store_true", help="Allow all safe fixes without prompting")
     fix.add_argument("--dry-run", action="store_true", help="Show what would be fixed without running commands")
     fix.add_argument("--explain", action="store_true", help="Show explanations in the initial scan")
+
+    resp = sub.add_parser("respond", help="Check for compromise indicators & show a real recovery plan")
+    resp.add_argument("--json", action="store_true", help="Output JSON evidence report")
+    resp.add_argument("-o", "--output", help="Write report to a file")
 
     sub.add_parser("checks", help="List available checks")
     return p
@@ -130,6 +135,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nDone: {applied} applied, {skipped} skipped, {failed} failed.")
         print("Re-run `lsguard scan` to see your new score.")
         return 0 if failed == 0 else 1
+
+    if args.command == "respond":
+        indicators = collect_indicators()
+        out = render_response(indicators, json_mode=args.json)
+        if args.output:
+            Path(args.output).write_text(out, encoding="utf-8")
+            print(f"Evidence report written to {args.output}")
+            high = sum(1 for r in indicators if r.severity == "HIGH")
+            print(f"HIGH severity indicators: {high}")
+        else:
+            print(out)
+        return 0
 
     if args.command == "checks":
         from .scanner import ALL_CHECKS

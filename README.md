@@ -33,6 +33,7 @@ lsguard fix              # asks y/N for every fix
 lsguard fix -y           # allow all safe fixes automatically
 lsguard fix --dry-run    # preview commands without changing anything
 sudo lsguard fix -y      # include root-level fixes (updates, firewall, SSH)
+lsguard respond          # compromise indicators + real recovery plan
 ```
 
 ![Fix demo](assets/fix-demo.png)
@@ -44,6 +45,23 @@ sudo lsguard fix -y      # include root-level fixes (updates, firewall, SSH)
 - SSH config is backed up to `/etc/ssh/sshd_config.lsguard.bak` and password auth is not disabled unless SSH keys exist.
 - Needs root for system-level fixes; if passwordless `sudo` is unavailable it prints the command instead of hanging.
 - Some findings (unexpected listening ports, SUID binaries, disk encryption) require **human review** and are never auto-"fixed".
+
+## Can it "unhack" a device? (Incident Response mode)
+
+Honest answer: **no script can guarantee a compromised machine is clean.** Rootkits, stolen credentials, and hidden persistence can survive any "cleaner". The only reliable way to unhack a device is to **reinstall from trusted media and rotate credentials from a clean device**.
+
+What `lsguard respond` *does* give you is a real incident-response kit:
+
+- Scans for common compromise indicators (suspicious cron jobs, shell startup files, recently added SUID binaries/systemd units, SSH authorized keys, extra UID 0 accounts, reverse-shell processes)
+- Exports a machine-readable evidence report (`--json -o evidence.json`) before you make changes
+- Prints a step-by-step recovery plan (contain → preserve evidence → rotate credentials → wipe & reinstall → restore & re-harden)
+
+```bash
+lsguard respond
+lsguard respond --json -o evidence.json
+```
+
+![Respond demo](assets/respond-demo.png)
 
 ## Are the results real?
 
