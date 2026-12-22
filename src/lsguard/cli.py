@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import __version__
 from .report import render_json, render_markdown, render_text
+from .fixes import apply_fix, plan_fixes, render_fix_plan
 from .scanner import run_scan, score_results
 
 
@@ -26,6 +27,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     explain_cmd = sub.add_parser("explain", help="Explain what the checks do")
     explain_cmd.add_argument("topic", nargs="?", default="all", help="Topic to explain (or 'all')")
+
+    fix = sub.add_parser("fix", help="Interactively apply safe fixes for issues found")
+    fix.add_argument("-y", "--yes", action="store_true", help="Allow all safe fixes without prompting")
+    fix.add_argument("--dry-run", action="store_true", help="Show what would be fixed without running commands")
+    fix.add_argument("--explain", action="store_true", help="Show explanations in the initial scan")
 
     sub.add_parser("checks", help="List available checks")
     return p
@@ -98,6 +104,33 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_scan(args)
     if args.command == "explain":
         return cmd_explain(args.topic)
+    if args.command == "fix":
+        results = run_scan()
+        print(render_text(results, explain=args.explain))
+        print()
+        fixes = plan_fixes(results)
+        print(render_fix_plan(fixes))
+        print()
+        if args.dry_run:
+            return 0
+        applied = 0
+        skipped = 0
+        failed = 0
+        for f in fixes:
+            apply_fix(f, assume_yes=args.yes, dry_run=False)
+            if f.applied:
+                applied += 1
+                print(f"[OK] {f.title}: {f.result}")
+            elif f.skipped:
+                skipped += 1
+                print(f"[SKIP] {f.title}: {f.result}")
+            else:
+                failed += 1
+                print(f"[FAIL] {f.title}: {f.result}")
+        print(f"\nDone: {applied} applied, {skipped} skipped, {failed} failed.")
+        print("Re-run `lsguard scan` to see your new score.")
+        return 0 if failed == 0 else 1
+
     if args.command == "checks":
         from .scanner import ALL_CHECKS
         for fn in ALL_CHECKS:
